@@ -1,0 +1,375 @@
+import { useEffect, useState } from 'react';
+import { ArrowRight } from './icons/ArrowRight';
+import {
+  getAstronomyEvents,
+  getHealth,
+  getIssLast,
+  getIssTrend,
+  getJwstFeed,
+  getOsdrList,
+  getSpaceLatest,
+  refreshSpace,
+  syncOsdr,
+  triggerIssFetch,
+} from './lib/api';
+
+type Status = 'idle' | 'loading' | 'error' | 'ready';
+
+function SectionShell({
+  id,
+  title,
+  kicker,
+  status,
+  children,
+  error,
+}: {
+  id: string;
+  title: string;
+  kicker?: string;
+  status: Status;
+  children: React.ReactNode;
+  error?: string | null;
+}) {
+  return (
+    <section id={id} className="panel">
+      <div className="panel-head">
+        <div>
+          {kicker && <p className="kicker">{kicker}</p>}
+          <h2>{title}</h2>
+        </div>
+        <span className={`status-dot ${status}`}>
+          {status === 'loading' && 'загрузка'}
+          {status === 'ready' && 'готово'}
+          {status === 'error' && 'ошибка'}
+        </span>
+      </div>
+      {error ? <div className="error">{error}</div> : children}
+    </section>
+  );
+}
+
+export default function App() {
+  const [health, setHealth] = useState<any>(null);
+  const [issLast, setIssLast] = useState<any>(null);
+  const [issTrend, setIssTrend] = useState<any>(null);
+  const [osdr, setOsdr] = useState<any[]>([]);
+  const [apod, setApod] = useState<any>(null);
+  const [neo, setNeo] = useState<any>(null);
+  const [flr, setFlr] = useState<any>(null);
+  const [cme, setCme] = useState<any>(null);
+  const [spacex, setSpacex] = useState<any>(null);
+  const [jwst, setJwst] = useState<any[]>([]);
+  const [astro, setAstro] = useState<any>(null);
+
+  const [status, setStatus] = useState<Record<string, Status>>({
+    health: 'loading',
+    iss: 'loading',
+    osdr: 'loading',
+    apod: 'loading',
+    jwst: 'loading',
+    astro: 'loading',
+  });
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+
+  const set = (key: string, st: Status, err: string | null = null) => {
+    setStatus((s) => ({ ...s, [key]: st }));
+    setErrors((e) => ({ ...e, [key]: err }));
+  };
+
+  const loadData = async (withTriggers = false) => {
+    if (withTriggers) {
+      set('health', 'loading');
+      set('iss', 'loading');
+      set('osdr', 'loading');
+      set('apod', 'loading');
+      set('jwst', 'loading');
+      set('astro', 'loading');
+      setErrors({});
+    }
+
+    try {
+      if (withTriggers) await triggerIssFetch();
+      const [last, trend] = await Promise.all([getIssLast(), getIssTrend()]);
+      setIssLast(last);
+      setIssTrend(trend);
+      set('iss', 'ready');
+    } catch (e: any) {
+      set('iss', 'error', e.message);
+    }
+
+    try {
+      if (withTriggers) await syncOsdr();
+      const { items } = await getOsdrList();
+      setOsdr(items || []);
+      set('osdr', 'ready', items?.length ? null : 'Нет данных OSDR');
+    } catch (e: any) {
+      set('osdr', 'error', e.message);
+    }
+
+    try {
+      if (withTriggers) await refreshSpace();
+      const spaceSources: [string, (data: any) => void][] = [
+        ['apod', setApod],
+        ['neo', setNeo],
+        ['flr', setFlr],
+        ['cme', setCme],
+        ['spacex', setSpacex],
+      ];
+      for (const [src, setter] of spaceSources) {
+        try {
+          const data = await getSpaceLatest(src);
+          setter(data);
+        } catch (e) {
+          // ignore individual source errors
+        }
+      }
+      set('apod', 'ready');
+    } catch (e: any) {
+      set('apod', 'error', e.message);
+    }
+
+    try {
+      const h = await getHealth();
+      setHealth(h);
+      set('health', 'ready');
+    } catch (e: any) {
+      set('health', 'error', e.message);
+    }
+
+    try {
+      const data = await getJwstFeed();
+      setJwst(data.items || []);
+      set('jwst', 'ready', (data.items || []).length ? null : 'Нет изображений');
+    } catch (e: any) {
+      set('jwst', 'error', e.message);
+    }
+
+    try {
+      const data = await getAstronomyEvents();
+      setAstro(data);
+      set('astro', 'ready');
+    } catch (e: any) {
+      set('astro', 'error', e.message);
+    }
+  };
+
+  useEffect(() => {
+    loadData(true);
+    const poll = setInterval(() => loadData(false), 30000);
+    return () => clearInterval(poll);
+  }, []);
+
+  const navLinks = [
+    { href: '#health', label: 'Статус' },
+    { href: '#iss', label: 'ISS' },
+    { href: '#osdr', label: 'OSDR' },
+    { href: '#apod', label: 'NASA / SpaceX' },
+    { href: '#jwst', label: 'JWST' },
+    { href: '#astro', label: 'AstronomyAPI' },
+  ];
+
+  return (
+    <div className="page">
+      <header className="topbar">
+        <div className="brand">Space Dashboard</div>
+        <nav className="nav">
+          {navLinks.map((link) => (
+            <a key={link.href} href={link.href}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
+        <button className="user-profile">
+          <span className="user-profile-inner">
+            <ArrowRight />
+            Обновить
+          </span>
+        </button>
+      </header>
+
+      <main className="content">
+        <section className="hero">
+          <div className="hero-text">
+            <p className="kicker">Единый фид космических данных</p>
+            <h1>ISS, OSDR, APOD, NeoWs, DONKI, SpaceX, JWST, AstronomyAPI</h1>
+            <p className="subtitle">
+              Лэндинг-дашборд: данные парсятся с backend API, визуализируются карточками и статусами. Навигация ведёт к секциям с реальными
+              фидами.
+            </p>
+            <div className="cta-row">
+              <button className="button">
+                <span className="text">Стриминг DONKI</span>
+                <ArrowRight />
+              </button>
+              <button className="pill pill-outline" onClick={() => loadData(true)}>
+                Перезагрузить данные
+              </button>
+            </div>
+            <div className="loader card">
+              <span>Gateway / API</span>
+              <div className="words">
+                <span className="word">Health: {health?.status ?? '...'}</span>
+                <span className="word">ISS: {issLast?.payload ? 'данные получены' : 'нет данных'}</span>
+                <span className="word">OSDR: {osdr.length} элементов</span>
+                <span className="word">JWST: {jwst.length} кадров</span>
+                <span className="word">DONKI: {flr?.payload ? 'OK' : '...'}</span>
+              </div>
+            </div>
+          </div>
+          <div className="hero-panel">
+            <div className="moon-card">
+              <div className="moon-header">
+                <div>
+                  <p className="muted">Статус системы</p>
+                  <h3>{health?.status ?? '---'}</h3>
+                </div>
+                <span className="status success">API</span>
+              </div>
+              <p className="muted">Последний health: {health?.now ? new Date(health.now).toLocaleString() : '—'}</p>
+              <div className="moon-actions">
+                <a className="pill pill-outline" href="#iss">
+                  К ISS
+                </a>
+                <a className="pill pill-outline" href="#apod">
+                  К NASA блокам
+                </a>
+              </div>
+            </div>
+            <div className="moon-visual">
+              <div className="moon-glow" />
+              <div className="moon-labels">
+                <span>Live feed</span>
+                <span>JWST</span>
+                <span>DONKI</span>
+                <span>SpaceX</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <SectionShell id="health" title="Gateway / Health" status={status.health} error={errors.health || null}>
+          <div className="grid two">
+            <div className="stat-card">
+              <p className="muted">Статус</p>
+              <h3>{health?.status ?? '—'}</h3>
+              <p className="muted">Время: {health?.now ? new Date(health.now).toLocaleString() : '—'}</p>
+            </div>
+            <div className="stat-card">
+              <p className="muted">API URL</p>
+              <h4>{import.meta.env.VITE_API_URL || 'http://localhost:8000'}</h4>
+              <p className="muted">Конфиг задаётся через VITE_API_URL</p>
+            </div>
+          </div>
+        </SectionShell>
+
+        <SectionShell id="iss" title="ISS: позиция и тренд" kicker="WhereTheISS / cache" status={status.iss} error={errors.iss || null}>
+          <div className="grid two">
+            <div className="stat-card">
+              <p className="muted">Последняя точка</p>
+              <h3>{issLast?.payload ? `${issLast.payload.latitude?.toFixed?.(2)} / ${issLast.payload.longitude?.toFixed?.(2)}` : 'нет данных'}</h3>
+              <p className="muted">Скорость: {issLast?.payload?.velocity ? `${issLast.payload.velocity} км/ч` : '—'}</p>
+            </div>
+            <div className="stat-card">
+              <p className="muted">Тренд</p>
+              {issTrend?.points?.length ? (
+                <ul className="mini-list">
+                  {issTrend.points.slice(-4).map((p: any, idx: number) => (
+                    <li key={idx}>
+                      <span>{new Date(p.at).toLocaleTimeString()}</span>
+                      <span>
+                        {p.lat?.toFixed?.(2)} / {p.lon?.toFixed?.(2)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">Недостаточно точек</p>
+              )}
+            </div>
+          </div>
+        </SectionShell>
+
+        <SectionShell id="osdr" title="OSDR: datasets" kicker="NASA OSDR" status={status.osdr} error={errors.osdr || null}>
+          <div className="grid cards">
+            {osdr.slice(0, 6).map((item) => (
+              <div className="feature-card" key={item.id}>
+                <h3>{item.title || item.dataset_id || 'Без названия'}</h3>
+                <p className="muted">{item.status || 'no status'}</p>
+                <p className="muted">REST: {item.rest_url || '—'}</p>
+                <p className="muted">Обновлено: {item.updated_at ? new Date(item.updated_at).toLocaleString() : '—'}</p>
+              </div>
+            ))}
+            {!osdr.length && <p className="muted">Нет данных OSDR</p>}
+          </div>
+        </SectionShell>
+
+        <SectionShell id="apod" title="NASA / SpaceX / DONKI" kicker="space_cache" status={status.apod} error={errors.apod || null}>
+          <div className="grid four">
+            <div className="stat-card">
+              <p className="muted">APOD</p>
+              <h4>{apod?.payload?.title || '—'}</h4>
+              <p className="muted">{apod?.payload?.date}</p>
+            </div>
+            <div className="stat-card">
+              <p className="muted">NEO</p>
+              <h4>{neo?.payload ? 'Получено' : '—'}</h4>
+              <p className="muted">{neo?.payload?.element_count ? `Объектов: ${neo.payload.element_count}` : ''}</p>
+            </div>
+            <div className="stat-card">
+              <p className="muted">DONKI FLR/CME</p>
+              <h4>{flr?.payload ? 'FLR' : '—'} / {cme?.payload ? 'CME' : '—'}</h4>
+            </div>
+            <div className="stat-card">
+              <p className="muted">SpaceX next</p>
+              <h4>{spacex?.payload?.name || '—'}</h4>
+              <p className="muted">{spacex?.payload?.date_utc ? new Date(spacex.payload.date_utc).toLocaleString() : ''}</p>
+            </div>
+          </div>
+        </SectionShell>
+
+        <SectionShell id="jwst" title="JWST feed" kicker="jwstapi.com" status={status.jwst} error={errors.jwst || null}>
+          <div className="gallery">
+            {jwst.length ? (
+              jwst.slice(0, 8).map((item, idx) => (
+                <a key={idx} className="gallery-item" href={item.link || item.url} target="_blank" rel="noreferrer">
+                  <img src={item.url} alt={item.caption || 'JWST'} />
+                  <div className="gallery-caption">{item.caption || 'JWST'}</div>
+                </a>
+              ))
+            ) : (
+              <p className="muted">Нет изображений</p>
+            )}
+          </div>
+        </SectionShell>
+
+        <SectionShell id="astro" title="AstronomyAPI" kicker="events" status={status.astro} error={errors.astro || null}>
+          <div className="stat-card">
+            <p className="muted">Координаты</p>
+            <h4>
+              {astro?.coordinates?.latitude ?? '--'} / {astro?.coordinates?.longitude ?? '--'}
+            </h4>
+            <p className="muted">Событий: {astro?.events?.length ?? 0}</p>
+            <ul className="mini-list">
+              {(astro?.events || []).slice(0, 4).map((ev: any, idx: number) => (
+                <li key={idx}>
+                  <span>{ev?.title || 'Event'}</span>
+                  <span>{ev?.type || ''}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </SectionShell>
+      </main>
+
+      <footer className="footer">
+        <div>Space Dashboard · live data</div>
+        <div className="footer-links">
+          <a href="#health">Health</a>
+          <a href="#iss">ISS</a>
+          <a href="#jwst">JWST</a>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
