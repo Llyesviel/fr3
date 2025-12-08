@@ -37,6 +37,20 @@ async def run_migrations(session: AsyncSession):
                 END IF;
             END $$;
         """))
+
+        # Уникальный индекс по dataset_id для upsert
+        await session.execute(text("""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ux_osdr_dataset_id'
+                ) THEN
+                    CREATE UNIQUE INDEX ux_osdr_dataset_id ON osdr_items(dataset_id) WHERE dataset_id IS NOT NULL;
+                    RAISE NOTICE 'Created unique index ux_osdr_dataset_id';
+                END IF;
+            END $$;
+        """))
+
         await session.commit()
         logger.info("Database migrations completed successfully")
     except Exception as e:

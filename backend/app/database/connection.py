@@ -50,6 +50,7 @@ async def init_db():
     """
     from sqlalchemy import text
     import logging
+    from app.database.migrations import run_migrations
     
     logger = logging.getLogger(__name__)
     
@@ -174,6 +175,12 @@ async def init_db():
                 VALUES ('dashboard_experiment', '<div class="alert alert-info">Это CMS блок из базы данных</div>', TRUE)
                 ON CONFLICT (slug) DO NOTHING
             """))
+
+            # Выполняем дополнительные миграции (индексы / новые колонки)
+            try:
+                await run_migrations(session)
+            except Exception as mig_err:
+                logger.warning(f"Run migrations warning: {mig_err}")
             
             await session.commit()
         except Exception as e:

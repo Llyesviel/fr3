@@ -12,6 +12,7 @@ import {
   syncOsdr,
   triggerIssFetch,
 } from './lib/api';
+import { IssMap } from './components/IssMap';
 
 type Status = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -196,54 +197,6 @@ export default function App() {
               Лэндинг-дашборд: данные парсятся с backend API, визуализируются карточками и статусами. Навигация ведёт к секциям с реальными
               фидами.
             </p>
-            <div className="cta-row">
-              <button className="button">
-                <span className="text">Стриминг DONKI</span>
-                <ArrowRight />
-              </button>
-              <button className="pill pill-outline" onClick={() => loadData(true)}>
-                Перезагрузить данные
-              </button>
-            </div>
-            <div className="loader card">
-              <span>Gateway / API</span>
-              <div className="words">
-                <span className="word">Health: {health?.status ?? '...'}</span>
-                <span className="word">ISS: {issLast?.payload ? 'данные получены' : 'нет данных'}</span>
-                <span className="word">OSDR: {osdr.length} элементов</span>
-                <span className="word">JWST: {jwst.length} кадров</span>
-                <span className="word">DONKI: {flr?.payload ? 'OK' : '...'}</span>
-              </div>
-            </div>
-          </div>
-          <div className="hero-panel">
-            <div className="moon-card">
-              <div className="moon-header">
-                <div>
-                  <p className="muted">Статус системы</p>
-                  <h3>{health?.status ?? '---'}</h3>
-                </div>
-                <span className="status success">API</span>
-              </div>
-              <p className="muted">Последний health: {health?.now ? new Date(health.now).toLocaleString() : '—'}</p>
-              <div className="moon-actions">
-                <a className="pill pill-outline" href="#iss">
-                  К ISS
-                </a>
-                <a className="pill pill-outline" href="#apod">
-                  К NASA блокам
-                </a>
-              </div>
-            </div>
-            <div className="moon-visual">
-              <div className="moon-glow" />
-              <div className="moon-labels">
-                <span>Live feed</span>
-                <span>JWST</span>
-                <span>DONKI</span>
-                <span>SpaceX</span>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -287,6 +240,11 @@ export default function App() {
               )}
             </div>
           </div>
+          {issTrend?.points?.length ? (
+            <div className="map-card">
+              <IssMap points={issTrend.points} />
+            </div>
+          ) : null}
         </SectionShell>
 
         <SectionShell id="osdr" title="OSDR: datasets" kicker="NASA OSDR" status={status.osdr} error={errors.osdr || null}>
