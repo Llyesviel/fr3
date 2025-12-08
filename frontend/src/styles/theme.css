@@ -92,6 +92,22 @@ a:hover {
   font-size: 32px;
   line-height: 1.2;
 }
+.hero-words {
+  margin-top: 12px;
+  max-width: 360px;
+}
+
+.hero-stream {
+  padding: 12px 24px;
+  font-size: 18px;
+}
+
+.word-gray {
+  color: #b0b3c0;
+}
+.word-purple {
+  color: #956afa;
+}
 
 .subtitle {
   color: var(--muted);
@@ -285,6 +301,8 @@ a:hover {
   column-gap: 8px;
   row-gap: 6px;
   align-items: center;
+  max-height: 120px;
+  overflow: hidden;
 }
 
 .sparkline-y {
@@ -302,6 +320,34 @@ a:hover {
   justify-content: space-between;
   color: var(--muted);
   font-size: 12px;
+}
+
+.neo-table {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.neo-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.neo-name {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.neo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .gallery-caption {
@@ -353,7 +399,91 @@ a:hover {
 
 /* Provided Uiverse loader card */
 .card {
-  display: none;
+  --bg-color: #111;
+  background-color: var(--bg-color);
+  padding: 0.8rem 1.2rem;
+  border-radius: 1.25rem;
+  width: auto;
+  max-width: 320px;
+  border: 1px solid rgba(149, 106, 250, 0.35);
+  box-shadow: 0 8px 22px rgba(149, 106, 250, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+.loader {
+  color: rgb(124, 124, 124);
+  font-family: 'Poppins', sans-serif;
+  font-weight: 500;
+  font-size: 25px;
+  box-sizing: content-box;
+  height: 44px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0f0f18;
+}
+
+.wide-loader {
+  width: 100%;
+}
+
+.words {
+  overflow: hidden;
+  position: relative;
+  height: 32px;
+}
+
+.words::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    var(--bg-color) 10%,
+    transparent 30%,
+    transparent 70%,
+    var(--bg-color) 90%
+  );
+  z-index: 20;
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  line-height: 32px;
+  padding-left: 6px;
+  color: #956afa;
+  animation: spin_4991 4s infinite;
+  white-space: nowrap;
+}
+
+@keyframes spin_4991 {
+  10% {
+    transform: translateY(-102%);
+  }
+  25% {
+    transform: translateY(-100%);
+  }
+  35% {
+    transform: translateY(-202%);
+  }
+  50% {
+    transform: translateY(-200%);
+  }
+  60% {
+    transform: translateY(-302%);
+  }
+  75% {
+    transform: translateY(-300%);
+  }
+  85% {
+    transform: translateY(-402%);
+  }
+  100% {
+    transform: translateY(-400%);
+  }
 }
 
 /* Provided Uiverse user-profile button */

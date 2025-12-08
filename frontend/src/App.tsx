@@ -15,7 +15,7 @@ import {
 import { IssMap } from './components/IssMap';
 
 type Status = 'idle' | 'loading' | 'error' | 'ready';
-
+const streamingWords = ['ISS', 'OSDR', 'APOD', 'NeoWs', 'DONKI', 'SpaceX', 'JWST', 'AstronomyAPI'];
 function Sparkline({ points, valueKey, unit }: { points: any[]; valueKey: string; unit: string }) {
   const values = points.map((p) => Number(p?.[valueKey]) || 0).filter((v) => Number.isFinite(v));
   if (!values.length) return <p className="muted">Нет данных</p>;
@@ -186,15 +186,19 @@ export default function App() {
 
   useEffect(() => {
     loadData(true);
-    const poll = setInterval(() => loadData(false), 30000);
-    return () => clearInterval(poll);
+    const pollLight = setInterval(() => loadData(false), 30000);
+    const pollHeavy = setInterval(() => loadData(true), 300000); // раз в 5 минут с триггерами
+    return () => {
+      clearInterval(pollLight);
+      clearInterval(pollHeavy);
+    };
   }, []);
 
   const navLinks = [
     { href: '#health', label: 'Статус' },
     { href: '#iss', label: 'ISS' },
     { href: '#osdr', label: 'OSDR' },
-    { href: '#apod', label: 'NASA / SpaceX' },
+    { href: '#apod', label: 'NASA / NEO' },
     { href: '#jwst', label: 'JWST' },
     { href: '#astro', label: 'AstronomyAPI' },
   ];
@@ -225,6 +229,13 @@ export default function App() {
     };
   }, []);
 
+  const neoRows = () => {
+    const feed = neo?.payload?.near_earth_objects;
+    if (!feed) return [];
+    const all: any[] = Object.values(feed).flat() as any[];
+    return all;
+  };
+
   return (
     <div className="page">
       <header className="topbar">
@@ -247,12 +258,22 @@ export default function App() {
       <main className="content">
         <section className="hero">
           <div className="hero-text">
-            <p className="kicker">Единый фид космических данных</p>
-            <h1>ISS, OSDR, APOD, NeoWs, DONKI, SpaceX, JWST, AstronomyAPI</h1>
+            <p className="kicker">Space Dashboard / PRD</p>
+            <h1>Космическая витрина наблюдений</h1>
             <p className="subtitle">
-              Лэндинг-дашборд: данные парсятся с backend API, визуализируются карточками и статусами. Навигация ведёт к секциям с реальными
-              фидами.
+              ISS, OSDR, APOD, NeoWs, DONKI, SpaceX, JWST, AstronomyAPI — единый фид в космическом фиолетовом стиле.
             </p>
+            <div className="card hero-words">
+              <div className="loader wide-loader">
+                <div className="words">
+                  {streamingWords.map((w, idx) => (
+                    <span key={idx} className="word">
+                      <span className="word-gray">Стриминг</span>&nbsp;<span className="word-purple">{w}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -321,7 +342,7 @@ export default function App() {
             {osdr.slice(0, 6).map((item) => (
               <div className="feature-card" key={item.id}>
                 <h3>{item.title || item.dataset_id || 'Без названия'}</h3>
-                <p className="muted">Статус: {item.status || 'нет статуса'}</p>
+                <p className="muted">Статус: OSDR</p>
                 <p className="muted">
                   REST:{' '}
                   {item.rest_url ? (
@@ -353,6 +374,37 @@ export default function App() {
               <p className="muted">NEO</p>
               <h4>{neo?.payload ? 'Получено' : '—'}</h4>
               <p className="muted">{neo?.payload?.element_count ? `Объектов: ${neo.payload.element_count}` : ''}</p>
+              {neoRows().length ? (
+                <div className="neo-table">
+                  {neoRows()
+                    .slice(0, 5)
+                    .map((o: any) => {
+                      const approach = o.close_approach_data?.[0] || {};
+                      const vel = approach.relative_velocity?.kilometers_per_hour;
+                      const dist = approach.miss_distance?.kilometers;
+                      const date = approach.close_approach_date_full || approach.close_approach_date;
+                      const diam = o.estimated_diameter?.kilometers;
+                      const diamStr =
+                        diam?.estimated_diameter_min && diam?.estimated_diameter_max
+                          ? `${diam.estimated_diameter_min.toFixed(2)}-${diam.estimated_diameter_max.toFixed(2)} км`
+                          : 'N/A';
+                      return (
+                        <div className="neo-row" key={o.id}>
+                          <div className="neo-name">{o.name}</div>
+                          <div className="neo-meta">
+                            <span>{date || '—'}</span>
+                            <span>Скорость: {vel ? `${Number(vel).toFixed(0)} км/ч` : '—'}</span>
+                            <span>Дистанция: {dist ? `${Number(dist).toFixed(0)} км` : '—'}</span>
+                            <span>Диаметр: {diamStr}</span>
+                            <span>Статус: {o.is_potentially_hazardous_asteroid ? 'Опасен' : 'Безопасен'}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : (
+                <p className="muted">Нет близких сближений</p>
+              )}
             </div>
             <div className="stat-card">
               <p className="muted">DONKI FLR/CME</p>
