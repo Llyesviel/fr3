@@ -229,6 +229,11 @@ a:hover {
   padding: 12px;
 }
 
+.link-trunc {
+  word-break: break-all;
+  display: inline-block;
+}
+
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -255,6 +260,48 @@ a:hover {
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
+}
+
+.sparkline {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 4px;
+  gap: 2px;
+  align-items: end;
+  height: 80px;
+}
+
+.sparkline span {
+  display: block;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(140, 107, 255, 0.8), rgba(140, 107, 255, 0.2));
+  border-radius: 2px 2px 0 0;
+}
+
+.sparkline-box {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto;
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: center;
+}
+
+.sparkline-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 80px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sparkline-x {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .gallery-caption {

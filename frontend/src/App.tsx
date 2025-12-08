@@ -16,6 +16,36 @@ import { IssMap } from './components/IssMap';
 
 type Status = 'idle' | 'loading' | 'error' | 'ready';
 
+function Sparkline({ points, valueKey, unit }: { points: any[]; valueKey: string; unit: string }) {
+  const values = points.map((p) => Number(p?.[valueKey]) || 0).filter((v) => Number.isFinite(v));
+  if (!values.length) return <p className="muted">Нет данных</p>;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const firstTime = points[0]?.at ? new Date(points[0].at).toLocaleTimeString() : '';
+  const lastTime = points[points.length - 1]?.at ? new Date(points[points.length - 1].at).toLocaleTimeString() : '';
+
+  return (
+    <div className="sparkline-box">
+      <div className="sparkline-y">
+        <span>{max.toFixed(1)}</span>
+        <span>{min.toFixed(1)}</span>
+      </div>
+      <div className="sparkline">
+        {points.map((p, idx) => {
+          const v = Number(p?.[valueKey]) || 0;
+          const ratio = max === min ? 1 : (v - min) / (max - min);
+          const height = 20 + ratio * 60;
+          return <span key={idx} style={{ height: `${height}px` }} title={`${v.toFixed(1)} ${unit}`} />;
+        })}
+      </div>
+      <div className="sparkline-x">
+        <span>{firstTime}</span>
+        <span>{lastTime}</span>
+      </div>
+    </div>
+  );
+}
+
 function SectionShell({
   id,
   title,
@@ -169,13 +199,39 @@ export default function App() {
     { href: '#astro', label: 'AstronomyAPI' },
   ];
 
+  useEffect(() => {
+    const removeHighlight = () => {
+      document.querySelectorAll('.section-highlight').forEach((el) => el.classList.remove('section-highlight'));
+    };
+
+    const handler = (e: Event) => {
+      const target = e.currentTarget as HTMLAnchorElement;
+      const href = target.getAttribute('href');
+      if (!href || !href.startsWith('#')) return;
+      e.preventDefault();
+      const section = document.querySelector(href);
+      if (section) {
+        section.classList.add('section-highlight');
+        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.addEventListener('pointerdown', removeHighlight, { once: true });
+        setTimeout(removeHighlight, 1200);
+      }
+    };
+
+    const links = document.querySelectorAll('a[data-scroll]');
+    links.forEach((l) => l.addEventListener('click', handler));
+    return () => {
+      links.forEach((l) => l.removeEventListener('click', handler));
+    };
+  }, []);
+
   return (
     <div className="page">
       <header className="topbar">
         <div className="brand">Space Dashboard</div>
         <nav className="nav">
           {navLinks.map((link) => (
-            <a key={link.href} href={link.href}>
+            <a key={link.href} href={link.href} data-scroll>
               {link.label}
             </a>
           ))}
@@ -221,6 +277,7 @@ export default function App() {
               <p className="muted">Последняя точка</p>
               <h3>{issLast?.payload ? `${issLast.payload.latitude?.toFixed?.(2)} / ${issLast.payload.longitude?.toFixed?.(2)}` : 'нет данных'}</h3>
               <p className="muted">Скорость: {issLast?.payload?.velocity ? `${issLast.payload.velocity} км/ч` : '—'}</p>
+              <p className="muted">Высота: {issLast?.payload?.altitude ? `${issLast.payload.altitude} км` : '—'}</p>
             </div>
             <div className="stat-card">
               <p className="muted">Тренд</p>
@@ -245,6 +302,18 @@ export default function App() {
               <IssMap points={issTrend.points} />
             </div>
           ) : null}
+          {issTrend?.points?.length ? (
+            <div className="grid two">
+              <div className="stat-card">
+                <p className="muted">Скорость (км/ч)</p>
+                <Sparkline points={issTrend.points} valueKey="velocity" unit="км/ч" />
+              </div>
+              <div className="stat-card">
+                <p className="muted">Высота (км)</p>
+                <Sparkline points={issTrend.points} valueKey="altitude" unit="км" />
+              </div>
+            </div>
+          ) : null}
         </SectionShell>
 
         <SectionShell id="osdr" title="OSDR: datasets" kicker="NASA OSDR" status={status.osdr} error={errors.osdr || null}>
@@ -252,9 +321,21 @@ export default function App() {
             {osdr.slice(0, 6).map((item) => (
               <div className="feature-card" key={item.id}>
                 <h3>{item.title || item.dataset_id || 'Без названия'}</h3>
-                <p className="muted">{item.status || 'no status'}</p>
-                <p className="muted">REST: {item.rest_url || '—'}</p>
-                <p className="muted">Обновлено: {item.updated_at ? new Date(item.updated_at).toLocaleString() : '—'}</p>
+                <p className="muted">Статус: {item.status || 'нет статуса'}</p>
+                <p className="muted">
+                  REST:{' '}
+                  {item.rest_url ? (
+                    <a className="muted link-trunc" href={item.rest_url} target="_blank" rel="noreferrer">
+                      {item.rest_url}
+                    </a>
+                  ) : (
+                    '—'
+                  )}
+                </p>
+                <p className="muted">
+                  Обновлено:{' '}
+                  {(item.updated_at || item.inserted_at) ? new Date(item.updated_at || item.inserted_at).toLocaleString() : '—'}
+                </p>
               </div>
             ))}
             {!osdr.length && <p className="muted">Нет данных OSDR</p>}

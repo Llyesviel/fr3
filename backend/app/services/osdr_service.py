@@ -19,8 +19,8 @@ class OsdrService:
         
         for item in items:
             dataset_id = extract_string(item, ["dataset_id", "id", "uuid", "studyId", "accession", "osdr_id"])
-            title = extract_string(item, ["title", "name", "label"])
-            status = extract_string(item, ["status", "state", "lifecycle"])
+            title = extract_string(item, ["title", "name", "label", "study", "studyTitle"]) or dataset_id
+            status = extract_string(item, ["status", "state", "lifecycle", "lifecycle_status", "studyStatus", "study_status"]) or "—"
             rest_url = extract_string(item, ["REST_URL", "rest_url", "rest", "url", "link"])
             
             # Парсим дату обновления (TIMESTAMPTZ требует datetime с timezone)
